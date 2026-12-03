@@ -29,6 +29,14 @@ h1{margin:0;font-size:60px;font-weight:800;line-height:1;color:var(--ice)}
 #panel .big{font-size:36px;font-weight:800;color:var(--orange)}
 button{margin-top:8px;font:800 26px "Barlow Condensed","Arial Narrow",Arial,sans-serif;color:#10202f;background:var(--orange);border:0;border-radius:14px;padding:12px 40px;cursor:pointer}
 button:active{transform:scale(.96)}
+#panel{overflow-y:auto}
+#nick{font:700 24px "Barlow Condensed","Arial Narrow",Arial,sans-serif;text-align:center;width:220px;padding:8px 10px;border-radius:12px;border:2px solid #2a4562;background:#14263a;color:#f2f6fa;-webkit-user-select:text;user-select:text;outline:none}
+#nick:focus{border-color:#f08a24}
+#panel #lbh{display:none;font-size:20px;font-weight:800;color:#f08a24;margin-top:6px}
+#panel #lbmsg{color:#ff8a8f;font-size:18px}
+#lb{list-style:none;margin:0;padding:0;width:260px;font-size:19px;font-weight:600;color:#b9c9d8}
+#lb li{display:flex;justify-content:space-between;gap:10px;padding:2px 0;border-bottom:1px solid #1d3047}
+#lb li.me{color:#ffd29a}
 </style>
 </head>
 <body>
@@ -40,6 +48,10 @@ button:active{transform:scale(.96)}
 <p id="msg"></p>
 <p class="big" id="res"></p>
 <p id="best"></p>
+<div id="reg" style="display:none"><input id="nick" maxlength="14" placeholder="Ditt namn" autocomplete="off" autocapitalize="words"></div>
+<p id="lbmsg"></p>
+<p id="lbh">Topplista</p>
+<ol id="lb"></ol>
 <button id="go">Starta</button>
 </div>
 </div>
@@ -205,26 +217,68 @@ function setMax(v){try{if(v>maxLv())localStorage.setItem('rolba_lvl',String(v));
 function show(title,msg,res,btn,fn){document.getElementById('ttl').textContent=title;document.getElementById('msg').textContent=msg;
 document.getElementById('res').textContent=res;var b=maxLv();document.getElementById('best').textContent=b?'Längsta klarade bana: '+b+' av '+NL:'';
 document.getElementById('go').textContent=btn;act=fn;panel.className='';}
-function intro(){reset();st='ready';show('Bana '+(lv+1)+' av '+NL,LV[lv].n+'. Spola minst 95 % av isen på 100 sekunder. En krock med ett hinder kostar 1 sekund.','','Kör',function(){st='play';panel.className='hide';});}
-function win(){st='done';setMax(lv+1);var left=t.toFixed(1)+' s kvar';
+function intro(){if(lv===0)runScore=0;reset();st='ready';show('Bana '+(lv+1)+' av '+NL,LV[lv].n+'. Spola minst 95 % av isen på 100 sekunder. En krock med ett hinder kostar 1 sekund.','','Kör',function(){st='play';panel.className='hide';});}
+function win(){st='done';setMax(lv+1);runScore+=500+Math.round(t*10);saveScore();var left=t.toFixed(1)+' s kvar \u00b7 '+runScore+' p';
 if(lv>=NL-1){show('Mästare!','Du klarade alla fem banorna.',left,'Spela från början',function(){lv=0;intro();});}
 else show('Bana '+(lv+1)+' klar!','Nästa bana blir svårare.',left,'Nästa bana',function(){lv++;intro();});}
-function lose(){st='done';show('Tiden är slut','Du hann spola '+Math.floor(cleaned/totalCells*100)+' % av isen.','','Försök igen',function(){intro();});}
+function lose(){st='done';show('Tiden är slut','Du hann spola '+Math.floor(cleaned/totalCells*100)+' % av isen.'+(runScore?' Po\u00e4ng: '+runScore+'.':''),'','Försök igen',function(){intro();});}
 
-document.getElementById('go').addEventListener('click',function(){if(act)act();});
+var runScore=0,db=null,uid=null,nick='';
+try{nick=localStorage.getItem('rolba_nick')||'';}catch(e){}
+function nickVal(){return document.getElementById('nick').value.replace(/\s+/g,' ').trim().slice(0,14);}
+function updNick(){var i=document.getElementById('nick');document.getElementById('reg').style.display=db?'block':'none';if(db&&!i.value)i.value=nick;}
+function renderLb(snap){var ol=document.getElementById('lb');ol.textContent='';var n=0;
+snap.docs.forEach(function(d){var v=d.data()||{};if(!(v.score>0)||n>=5)return;n++;var li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');
+a.textContent=String(v.name||'Spelare');b.textContent=Math.round(v.score)+' p \u00b7 bana '+(v.level||1);li.appendChild(a);li.appendChild(b);if(d.id===uid)li.className='me';ol.appendChild(li);});
+document.getElementById('lbh').style.display=n?'block':'none';}
+function saveName(nm){nick=nm;try{localStorage.setItem('rolba_nick',nm);}catch(e){}if(!db||!uid)return;var ref=db.collection('scores').doc(uid);
+ref.get().then(function(s){var o=(s.exists&&s.data())||{};return ref.set({name:nm,score:o.score||0,level:o.level||0});}).catch(function(){});}
+function saveScore(){if(!db||!uid||!nick)return;var ref=db.collection('scores').doc(uid),sc=runScore,lvl=lv+1;
+ref.get().then(function(s){var o=(s.exists&&s.data())||{};if(sc>(o.score||0))return ref.set({name:nick,score:sc,level:lvl});}).catch(function(){});}
+function attach(x){db=x.db;uid=x.uid;db.collection('scores').doc(uid).get().then(function(s){var o=s.exists&&s.data();if(o&&o.name)nick=o.name;}).catch(function(){}).then(function(){updNick();db.collection('scores').orderBy('score','desc').limit(10).onSnapshot(renderLb,function(){});});}
+function initDb(){if(window.__rolba)attach(window.__rolba);else window.addEventListener('rolba-fb',function(){attach(window.__rolba);});}
+document.getElementById('go').addEventListener('click',function(){
+var msg=document.getElementById('lbmsg');msg.textContent='';
+if(db){var nm=nickVal();if(nm.length<2){msg.textContent='Skriv ett namn med minst 2 tecken för att komma med på topplistan.';return;}if(nm!==nick)saveName(nm);}
+if(act)act();});
 function side(e){var r=cv.getBoundingClientRect();return (e.clientX-r.left)<r.width/2?'L':'R';}
 function upd(){var v=Object.keys(ptr).map(function(k){return ptr[k];});L=v.indexOf('L')>=0;R=v.indexOf('R')>=0;}
 wrap.addEventListener('pointerdown',function(e){if(st!=='play')return;ptr[e.pointerId]=side(e);upd();});
 wrap.addEventListener('pointermove',function(e){if(ptr[e.pointerId]){ptr[e.pointerId]=side(e);upd();}});
 ['pointerup','pointercancel','pointerleave'].forEach(function(n){wrap.addEventListener(n,function(e){delete ptr[e.pointerId];upd();});});
-window.addEventListener('keydown',function(e){if(e.key==='ArrowLeft'||e.key==='a')L=true;if(e.key==='ArrowRight'||e.key==='d')R=true;if(e.key==='Enter'&&st!=='play'&&act)act();});
-window.addEventListener('keyup',function(e){if(e.key==='ArrowLeft'||e.key==='a')L=false;if(e.key==='ArrowRight'||e.key==='d')R=false;});
+window.addEventListener('keydown',function(e){if(e.target&&e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft'||e.key==='a')L=true;if(e.key==='ArrowRight'||e.key==='d')R=true;if(e.key==='Enter'&&st!=='play'&&act)act();});
+window.addEventListener('keyup',function(e){if(e.target&&e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft'||e.key==='a')L=false;if(e.key==='ArrowRight'||e.key==='d')R=false;});
 document.addEventListener('gesturestart',function(e){e.preventDefault();});
 function resize(){var aw=wrap.clientWidth,ah=wrap.clientHeight,s=Math.min(aw/W,ah/H),dpr=Math.min(window.devicePixelRatio||1,3);
 cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.width=Math.round(W*s*dpr);cv.height=Math.round(H*s*dpr);}
 window.addEventListener('resize',resize);
-drawMarks();resize();intro();requestAnimationFrame(loop);
+drawMarks();resize();intro();requestAnimationFrame(loop);initDb();
 })();
+</script>
+<script type="module">
+/* KLISTRA IN DIN FIREBASE-KONFIGURATION HÄR (se instruktionerna) */
+const cfg = {
+  apiKey: "AIzaSyCgYZvuJIBYeWtXsK7wUBIoYCp7XS9DFhM",
+  authDomain: "rolbo-c68dc.firebaseapp.com",
+  projectId: "rolbo-c68dc",
+  appId: "1:61766540516:web:bc5c600aabb73f16e2a0f1"
+};
+if (cfg.apiKey && cfg.apiKey !== "KLISTRA_IN") {
+  try {
+    const V = "10.12.2", B = "https://www.gstatic.com/firebasejs/" + V + "/";
+    const { initializeApp } = await import(B + "firebase-app.js");
+    const { getAuth, signInAnonymously } = await import(B + "firebase-auth.js");
+    const F = await import(B + "firebase-firestore.js");
+    const app = initializeApp(cfg), fs = F.getFirestore(app);
+    const cred = await signInAnonymously(getAuth(app));
+    const wrapDoc = id => { const r = F.doc(fs, "scores", id);
+      return { get: () => F.getDoc(r).then(s => ({ exists: s.exists(), data: () => s.data() })), set: d => F.setDoc(r, d) }; };
+    const mkQ = q => ({ onSnapshot: (ok, err) => F.onSnapshot(q, s => ok({ docs: s.docs.map(d => ({ id: d.id, data: () => d.data() })) }), err) });
+    const db = { collection: () => ({ doc: wrapDoc, orderBy: () => ({ limit: n => mkQ(F.query(F.collection(fs, "scores"), F.orderBy("score", "desc"), F.limit(n))) }) }) };
+    window.__rolba = { db, uid: cred.user.uid };
+    window.dispatchEvent(new Event("rolba-fb"));
+  } catch (e) { console.warn("Topplista av:", e); }
+}
 </script>
 </body>
 </html>
