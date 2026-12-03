@@ -91,10 +91,10 @@ function add(mk,n,g){for(var i=0;i<n;i++)for(var t=0;t<600;t++){var o=mk();if(ok
 add(function(){return S(70+r()*220,100+r()*440,r()*180,52);},ns);
 add(function(){return C(60+r()*240,90+r()*460);},nc);
 add(function(){return P(60+r()*240,90+r()*460);},np);
-add(function(){return{k:'u',t:'time',x:70+r()*220,y:100+r()*440,r:9};},nt,36);
 add(function(){return{k:'u',t:'life',x:70+r()*220,y:100+r()*440,r:9};},nl,36);
+add(function(){return{k:'u',t:'time',x:70+r()*220,y:100+r()*440,r:9};},nt,36);
 return{n:name,o:list.filter(function(o){return o.k!=='u';}),u:list.filter(function(o){return o.k==='u';}),sp:sp};}
-var LV=[gen(11,0,0,3,4,88,'Koner och pucks',2,0),gen(22,1,0,4,5,92,'Nu står det mål i båda ändar',2,1),gen(33,1,2,4,5,96,'Hockeyklubbor ligger kvar på isen',2,0),gen(44,1,3,4,6,100,'Fler hinder',3,1),gen(55,1,4,5,7,104,'Sista banan. Full rulle',3,0)];
+var LV=[gen(11,0,0,3,4,88,'Koner och pucks',2,1),gen(22,1,0,4,5,92,'Nu står det mål i båda ändar',2,1),gen(33,1,2,4,5,96,'Hockeyklubbor ligger kvar på isen',2,1),gen(44,1,3,4,6,100,'Fler hinder',3,1),gen(55,1,4,5,7,104,'Sista banan. Full rulle',3,1)];
 function dist(px,py,o){
 if(o.k==='g'){var dx=Math.max(o.x-px,0,px-o.x-o.w),dy=Math.max(o.y-py,0,py-o.y-o.h);return Math.sqrt(dx*dx+dy*dy);}
 if(o.k==='s'){var vx=o.x2-o.x1,vy=o.y2-o.y1,t=((px-o.x1)*vx+(py-o.y1)*vy)/(vx*vx+vy*vy);t=Math.max(0,Math.min(1,t));
